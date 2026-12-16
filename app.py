@@ -1,12 +1,10 @@
-import os
+import sqlite3
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
 import streamlit as st
-from sqlalchemy import create_engine, text
-from sqlalchemy.engine import URL
 
 st.set_page_config(page_title="Fast Food vs Workout Burn", layout="wide")
 sns.set_theme(style="whitegrid")
@@ -81,7 +79,7 @@ def show(container, fig):
     plt.close(fig)
 
 
-# ---------- MySQL questions ----------
+# ---------- SQL questions (SQLite) ----------
 QUESTIONS = {
     "What are the headline numbers?": """
 SELECT COUNT(*) AS orders, ROUND(AVG(total_calories)) AS avg_calories,
@@ -129,50 +127,15 @@ FROM meals GROUP BY age_group ORDER BY age_group""",
 }
 
 
-def get_mysql_config():
-    """Read MySQL settings from Streamlit Secrets, then local environment variables."""
-    try:
-        secrets = st.secrets["mysql"]
-    except (KeyError, FileNotFoundError):
-        secrets = {}
-
-    config = {
-        "host": secrets.get("host") or os.getenv("MYSQL_HOST"),
-        "username": secrets.get("username") or os.getenv("MYSQL_USER"),
-        "password": secrets.get("password") or os.getenv("MYSQL_PASSWORD"),
-        "database": secrets.get("database") or os.getenv("MYSQL_DATABASE") or "fastfood",
-    }
-    port = secrets.get("port") or os.getenv("MYSQL_PORT") or 3306
-    try:
-        config["port"] = int(port)
-    except (TypeError, ValueError):
-        return None
-
-    if not all(config.get(key) for key in ("host", "username", "password")):
-        return None
-    return config
-
-
-@st.cache_resource
-def get_engine():
-    config = get_mysql_config()
-    if config is None:
-        return None
-    url = URL.create(
-        "mysql+pymysql",
-        username=config["username"],
-        password=config["password"],
-        host=config["host"],
-        port=config["port"],
-        database=config["database"],
-    )
-    return create_engine(url, pool_pre_ping=True)
-
-
 @st.cache_data(ttl=300, show_spinner=False)
-def run_query(sql):
-    with get_engine().connect() as conn:
-        return pd.read_sql(text(sql), conn)
+def run_query(sql, dataset):
+    """Run a read-only project query against an in-memory copy of the CSV."""
+    connection = sqlite3.connect(":memory:")
+    try:
+        dataset.to_sql("meals", connection, if_exists="replace", index=False)
+        return pd.read_sql_query(sql, connection)
+    finally:
+        connection.close()
 
 
 def checkbox_filter(column, label, options):
@@ -219,7 +182,7 @@ kpis = [("Average calories", f"{df.total_calories.mean():,.0f}"),
 for box, (label, value) in zip(st.columns(len(kpis)), kpis):
     box.metric(label, value)
 
-charts, table = st.tabs(["Charts", "Data And Querry Questions"])
+charts, table = st.tabs(["Charts", "Data & SQL Questions"])
 
 with charts:
     left, right = st.columns(2)
@@ -238,15 +201,10 @@ with table:
     st.divider()
     st.subheader("Ask a question")
     question = st.selectbox("Question", list(QUESTIONS), label_visibility="collapsed")
-    if get_mysql_config() is None:
-        st.info(
-            "SQL questions need a MySQL connection. On Streamlit Cloud, add a "
-            "[mysql] section with your remote database details in Manage app → Settings → Secrets. "
-            "For local use, set MYSQL_HOST, MYSQL_PORT, MYSQL_DATABASE, MYSQL_USER, and MYSQL_PASSWORD."
-        )
-    else:
-        try:
-            st.dataframe(run_query(QUESTIONS[question].strip()), hide_index=True)
-        except Exception as e:
-            st.error("Could not connect to MySQL or run the selected query.")
-            st.caption(f"{type(e).__name__}: {getattr(e, 'orig', e)}")
+    try:
+        result = run_query(QUESTIONS[question].strip(), data)
+        st.dataframe(result, hide_index=True)
+        st.caption("SQL runs against an in-memory SQLite table built from the bundled CSV.")
+    except Exception as e:
+        st.error("Could not run the selected SQL query.")
+        st.caption(f"{type(e).__name__}: {e}")
