@@ -4,7 +4,7 @@ An interactive project exploring the nutrition of fast food meals and the estima
 
 ## Live Streamlit App
 
-[Launch the interactive app](https://fast-food-cheat-meal-vs-workout-burn-analysis-ryarxzeiivpvpk8l.streamlit.app/)
+[Click here to see the interactive app](https://fast-food-cheat-meal-vs-workout-burn-analysis-ryarxzeiivpvpk8l.streamlit.app/)
 
 Use the filters to explore results by restaurant chain, gender, and fitness level. The app includes summary metrics, charts, a filtered data table, CSV download, and SQL questions.
 
@@ -43,6 +43,8 @@ Across all 8,000 records, the dashboards report:
 - In the 2,000+ kcal band, **99.46%** of meals exceed 2,300 mg sodium.
 - Average estimated running time to burn a meal: **117.92 minutes**.
 - Average estimated walking time to burn a meal: **350.15 minutes**.
+- **Females** average more running time than males **(129 vs 109 min)**, mainly because of lower body weight.
+- Chains are almost identical (1,575 to 1,622 kcal), so the data does not support ranking them.
 
 The chain averages are close in this dataset, so the results do not support a meaningful calorie ranking between chains.
 
@@ -64,8 +66,4 @@ streamlit run app.py
 - **Food_calories_burn_analysis_dashboard.pbix** — Power BI report.
 - **requirements.txt** — Python packages required by the Streamlit app.
 
-## Data Notes and Limitations
 
-The project notes that the dataset appears synthetic, and restaurant chains and meal categories may be randomly paired. Treat the findings as exploratory results from this dataset, not official restaurant nutrition information or real-world consumer behavior.
-
-Workout burn times are estimates and are not personalized health or fitness advice. The net-calorie field subtracts the thermic effect of food but does not account for a person's full daily energy needs.
