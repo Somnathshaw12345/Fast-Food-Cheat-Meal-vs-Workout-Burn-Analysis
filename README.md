@@ -48,22 +48,3 @@ Across all 8,000 records, the dashboards report:
 
 The chain averages are close in this dataset, so the results do not support a meaningful calorie ranking between chains.
 
-## Run the Streamlit App Locally
-
-Install the app dependencies and start Streamlit from the project directory:
-
-~~~bash
-pip install -r requirements.txt
-streamlit run app.py
-~~~
-
-## Project Files
-
-- **app.py** — Streamlit dashboard and SQLite-backed SQL questions.
-- **fast_food_cheat_meal_workout_burn.csv** — Dataset used by the app and notebook.
-- **fast_food_clean.csv** — Cleaned dataset.
-- **fast_food_cheat_meal_workout_burn_analysis.ipynb** — Analysis notebook, including a MySQL workflow for the notebook exercises.
-- **Food_calories_burn_analysis_dashboard.pbix** — Power BI report.
-- **requirements.txt** — Python packages required by the Streamlit app.
-
-
