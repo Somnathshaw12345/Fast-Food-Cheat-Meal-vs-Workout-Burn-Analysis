@@ -129,12 +129,43 @@ FROM meals GROUP BY age_group ORDER BY age_group""",
 }
 
 
+def get_mysql_config():
+    """Read MySQL settings from Streamlit Secrets, then local environment variables."""
+    try:
+        secrets = st.secrets["mysql"]
+    except (KeyError, FileNotFoundError):
+        secrets = {}
+
+    config = {
+        "host": secrets.get("host") or os.getenv("MYSQL_HOST"),
+        "username": secrets.get("username") or os.getenv("MYSQL_USER"),
+        "password": secrets.get("password") or os.getenv("MYSQL_PASSWORD"),
+        "database": secrets.get("database") or os.getenv("MYSQL_DATABASE") or "fastfood",
+    }
+    port = secrets.get("port") or os.getenv("MYSQL_PORT") or 3306
+    try:
+        config["port"] = int(port)
+    except (TypeError, ValueError):
+        return None
+
+    if not all(config.get(key) for key in ("host", "username", "password")):
+        return None
+    return config
+
+
 @st.cache_resource
 def get_engine():
-    # Set once in Windows with:  setx MYSQL_PASSWORD "your_password"
-    url = URL.create("mysql+pymysql", username=os.getenv("MYSQL_USER", "root"),
-                     password=os.getenv("MYSQL_PASSWORD", "11111"), host="localhost",
-                     database="fastfood")
+    config = get_mysql_config()
+    if config is None:
+        return None
+    url = URL.create(
+        "mysql+pymysql",
+        username=config["username"],
+        password=config["password"],
+        host=config["host"],
+        port=config["port"],
+        database=config["database"],
+    )
     return create_engine(url, pool_pre_ping=True)
 
 
@@ -207,9 +238,15 @@ with table:
     st.divider()
     st.subheader("Ask a question")
     question = st.selectbox("Question", list(QUESTIONS), label_visibility="collapsed")
-    try:
-        st.dataframe(run_query(QUESTIONS[question].strip()), hide_index=True)
-    except Exception as e:
-        st.error("Could not run the query. Check that MySQL is running, that the "
-                 "MYSQL_PASSWORD environment variable is set, and that the notebook has loaded the table.")
-        st.caption(f"{type(e).__name__}: {getattr(e, 'orig', e)}")
+    if get_mysql_config() is None:
+        st.info(
+            "SQL questions need a MySQL connection. On Streamlit Cloud, add a "
+            "[mysql] section with your remote database details in Manage app → Settings → Secrets. "
+            "For local use, set MYSQL_HOST, MYSQL_PORT, MYSQL_DATABASE, MYSQL_USER, and MYSQL_PASSWORD."
+        )
+    else:
+        try:
+            st.dataframe(run_query(QUESTIONS[question].strip()), hide_index=True)
+        except Exception as e:
+            st.error("Could not connect to MySQL or run the selected query.")
+            st.caption(f"{type(e).__name__}: {getattr(e, 'orig', e)}")
